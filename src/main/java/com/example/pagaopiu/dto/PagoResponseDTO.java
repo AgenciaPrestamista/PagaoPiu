@@ -30,4 +30,25 @@ public class PagoResponseDTO {
     private BigDecimal montoCapital;
     private BigDecimal montoInteres;
     private BigDecimal saldoRestante;
+    private String medioPago;
+    private String numeroOperacion;
+    private BigDecimal montoMora;
+    /** Monto aplicado a cuotas (capital + interés), sin mora. */
+    private BigDecimal montoCuotas;
+    private java.util.List<Detalle> detalle;
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Detalle {
+        private Integer cuotaNumero;
+        private LocalDate fechaVencimiento;
+        private BigDecimal capital;
+        private BigDecimal interes;
+        private BigDecimal mora;
+        /** true si con este pago la cuota quedó totalmente pagada. */
+        private boolean cuotaCompleta;
+    }
 }

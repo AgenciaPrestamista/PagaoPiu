@@ -38,4 +38,21 @@ public class PrestamoResponseDTO {
     private Integer cuotasTotales;
     private Integer cuotasPagadas;
     private List<CuotaResponseDTO> cuotas;
+
+    // ── Deuda viva y semáforo (calculados a la fecha de consulta) ──
+    /** ROJO (moroso), AMARILLO (vence hoy), VERDE (vence esta semana), NEGRO (pagado), NINGUNO. */
+    private String semaforo;
+    private BigDecimal moraPendiente;
+    private BigDecimal deudaVencida;
+    /** Mora + cuotas vencidas: lo que debe pagar para ponerse al día. */
+    private BigDecimal montoParaAlDia;
+    /** Mora + saldo de la siguiente cuota pendiente. */
+    private BigDecimal montoSiguienteCuota;
+    /** Mora + saldo de todas las cuotas pendientes. */
+    private BigDecimal montoCancelacion;
+    private LocalDate proximoVencimiento;
+    private Integer cuotasVencidas;
+    private BigDecimal tasaMoraDiaria;
+    /** Fecha hasta la que la mora está congelada por un abono (null si no aplica). */
+    private LocalDate moraSuspendidaHasta;
 }

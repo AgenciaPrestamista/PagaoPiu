@@ -38,6 +38,33 @@ public interface PrestamoRepository extends JpaRepository<Prestamo, Long> {
     @Query("SELECT p FROM Prestamo p ORDER BY p.id DESC")
     List<Prestamo> findAllOrderByFechaDesc();
 
+    /**
+     * Cartera por defecto: préstamos MOROSOS más los VIGENTES con alguna cuota que vence en el periodo dado.
+     * {@code sucursalId} nulo = todas las sucursales.
+     */
+    @EntityGraph(attributePaths = {"cliente", "sucursal", "asesor"})
+    @Query("""
+        SELECT p FROM Prestamo p
+        WHERE (:sucursalId IS NULL OR p.sucursal.id = :sucursalId)
+          AND (p.estado = com.example.pagaopiu.model.enums.EstadoPrestamo.MOROSO
+               OR (p.estado = com.example.pagaopiu.model.enums.EstadoPrestamo.VIGENTE
+                   AND EXISTS (SELECT 1 FROM Cuota c WHERE c.prestamo = p
+                               AND c.fechaVencimiento BETWEEN :inicio AND :fin)))
+        ORDER BY p.id DESC
+    """)
+    List<Prestamo> findCarteraDelPeriodo(@Param("sucursalId") Long sucursalId,
+                                         @Param("inicio") LocalDate inicio,
+                                         @Param("fin") LocalDate fin);
+
+    @EntityGraph(attributePaths = {"cliente", "sucursal", "asesor"})
+    @Query("""
+        SELECT p FROM Prestamo p
+        WHERE (:sucursalId IS NULL OR p.sucursal.id = :sucursalId) AND p.estado = :estado
+        ORDER BY p.id DESC
+    """)
+    List<Prestamo> findBySucursalOpcionalAndEstado(@Param("sucursalId") Long sucursalId,
+                                                   @Param("estado") EstadoPrestamo estado);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Prestamo p WHERE p.id = :id")
     Optional<Prestamo> findByIdWithLock(@Param("id") Long id);

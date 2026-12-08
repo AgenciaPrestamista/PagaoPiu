@@ -72,6 +72,10 @@ public class Prestamo {
     @Column(name = "fecha_cancelacion")
     private LocalDate fechaCancelacion;
 
+    /** Tras un abono parcial la mora queda congelada hasta esta fecha (fin del mes del abono). */
+    @Column(name = "mora_suspendida_hasta")
+    private LocalDate moraSuspendidaHasta;
+
     @Column(name = "numero_contrato", unique = true, length = 30)
     private String numeroContrato;
 

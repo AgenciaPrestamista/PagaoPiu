@@ -24,4 +24,9 @@ public class CuotaResponseDTO {
     private String estado;
     private Long pagoId;
     private BigDecimal saldoInicial;
+    private BigDecimal montoPagado;
+    /** Monto de la cuota que falta pagar (sin mora). */
+    private BigDecimal saldoCuota;
+    private BigDecimal moraPendiente;
+    private LocalDate fechaPagoTotal;
 }

@@ -16,6 +16,7 @@ import com.example.pagaopiu.model.enums.Rol;
 import com.example.pagaopiu.repository.CajaSucursalRepository;
 import com.example.pagaopiu.repository.EntregaHermesRepository;
 import com.example.pagaopiu.repository.IncidenciaHermesRepository;
+import com.example.pagaopiu.model.enums.MedioPago;
 import com.example.pagaopiu.repository.PagoRepository;
 import com.example.pagaopiu.repository.UsuarioRepository;
 import com.example.pagaopiu.repository.SucursalRepository;
@@ -372,6 +373,12 @@ public class CajaHermesServiceImpl implements CajaHermesService {
                 .saldoCierre(c.getSaldoCierre())
                 .totalCobradoCierre(c.getTotalCobradoCierre())
                 .totalCobradoHoy(cobradoHoy)
+                .totalEfectivoHoy(pagoRepository.sumMontoBySucursalIdAndFechaAndMedioPago(
+                        c.getSucursal().getId(), c.getFecha(), MedioPago.EFECTIVO))
+                .totalYapeHoy(pagoRepository.sumMontoBySucursalIdAndFechaAndMedioPago(
+                        c.getSucursal().getId(), c.getFecha(), MedioPago.YAPE))
+                .totalTransferenciaHoy(pagoRepository.sumMontoBySucursalIdAndFechaAndMedioPago(
+                        c.getSucursal().getId(), c.getFecha(), MedioPago.TRANSFERENCIA))
                 .observacionCierre(c.getObservacionCierre())
                 .build();
     }

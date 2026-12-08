@@ -69,4 +69,30 @@ public class Cuota {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pago_id")
     private Pago pago;
+
+    /** Parte de la cuota (capital + interés) ya amortizada. */
+    @Column(name = "monto_pagado", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal montoPagado = BigDecimal.ZERO;
+
+    /** Mora consolidada hasta {@link #moraCalculadaHasta}. */
+    @Column(name = "mora_devengada", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal moraDevengada = BigDecimal.ZERO;
+
+    @Column(name = "mora_pagada", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal moraPagada = BigDecimal.ZERO;
+
+    @Column(name = "mora_calculada_hasta")
+    private LocalDate moraCalculadaHasta;
+
+    @Column(name = "fecha_pago_total")
+    private LocalDate fechaPagoTotal;
+
+    /** Monto de la cuota (sin mora) que aún falta pagar. */
+    public BigDecimal getSaldoCuota() {
+        BigDecimal pagado = montoPagado != null ? montoPagado : BigDecimal.ZERO;
+        return monto != null ? monto.subtract(pagado) : BigDecimal.ZERO;
+    }
 }

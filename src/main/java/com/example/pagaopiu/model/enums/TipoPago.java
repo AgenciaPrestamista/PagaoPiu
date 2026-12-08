@@ -2,5 +2,6 @@ package com.example.pagaopiu.model.enums;
 
 public enum TipoPago {
     CUOTA,
-    CANCELACION_ANTICIPADA
+    CANCELACION_ANTICIPADA,
+    ABONO_PARCIAL
 }

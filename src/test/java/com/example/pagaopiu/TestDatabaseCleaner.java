@@ -16,6 +16,7 @@ public class TestDatabaseCleaner {
         jdbcTemplate.execute("DELETE FROM incidencia_hermes");
         jdbcTemplate.execute("DELETE FROM entrega_hermes");
         jdbcTemplate.execute("DELETE FROM caja_sucursal");
+        jdbcTemplate.execute("DELETE FROM pago_detalle");
         jdbcTemplate.execute("DELETE FROM cuota");
         jdbcTemplate.execute("DELETE FROM pago");
         jdbcTemplate.execute("DELETE FROM prestamo");

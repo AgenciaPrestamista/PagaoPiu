@@ -1,6 +1,7 @@
 package com.example.pagaopiu.model.entity;
 
 import com.example.pagaopiu.model.enums.TipoPago;
+import com.example.pagaopiu.model.enums.MedioPago;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -60,4 +61,21 @@ public class Pago {
 
     @Column(name = "tipo_comprobante", length = 20)
     private String tipoComprobante;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "medio_pago", nullable = false, length = 20)
+    @Builder.Default
+    private MedioPago medioPago = MedioPago.EFECTIVO;
+
+    @Column(name = "numero_operacion", length = 50)
+    private String numeroOperacion;
+
+    /** Parte del pago aplicada a mora. */
+    @Column(name = "monto_mora", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal montoMora = BigDecimal.ZERO;
+
+    /** Capital pendiente del préstamo inmediatamente después de este pago (para el comprobante). */
+    @Column(name = "saldo_restante", precision = 12, scale = 2)
+    private BigDecimal saldoRestante;
 }

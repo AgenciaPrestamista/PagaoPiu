@@ -28,5 +28,9 @@ public class CajaEstadoResponseDTO {
     private BigDecimal saldoCierre;
     private BigDecimal totalCobradoCierre;
     private BigDecimal totalCobradoHoy;
+    /** Cobros del día en efectivo: es el dinero que debe estar físicamente en caja. */
+    private BigDecimal totalEfectivoHoy;
+    private BigDecimal totalYapeHoy;
+    private BigDecimal totalTransferenciaHoy;
     private String observacionCierre;
 }
