@@ -111,14 +111,14 @@ public interface PrestamoRepository extends JpaRepository<Prestamo, Long> {
         SELECT COALESCE(SUM(p.capital), 0)
         FROM Prestamo p
         WHERE p.sucursal.id = :sucursalId
-          AND p.estado != com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO
+          AND p.estado NOT IN (com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO, com.example.pagaopiu.model.enums.EstadoPrestamo.EN_ESPERA)
     """)
     BigDecimal sumCapitalColocadoBySucursalId(@Param("sucursalId") Long sucursalId);
 
     @Query("""
         SELECT COALESCE(SUM(p.capital), 0)
         FROM Prestamo p
-        WHERE p.estado != com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO
+        WHERE p.estado NOT IN (com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO, com.example.pagaopiu.model.enums.EstadoPrestamo.EN_ESPERA)
     """)
     BigDecimal sumTotalCapitalColocado();
 
@@ -126,14 +126,14 @@ public interface PrestamoRepository extends JpaRepository<Prestamo, Long> {
         SELECT COUNT(DISTINCT p.cliente.id)
         FROM Prestamo p
         WHERE p.sucursal.id = :sucursalId
-          AND p.estado != com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO
+          AND p.estado NOT IN (com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO, com.example.pagaopiu.model.enums.EstadoPrestamo.EN_ESPERA)
     """)
     long countClientesBySucursalId(@Param("sucursalId") Long sucursalId);
 
     @Query("""
         SELECT COUNT(DISTINCT p.cliente.id)
         FROM Prestamo p
-        WHERE p.estado != com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO
+        WHERE p.estado NOT IN (com.example.pagaopiu.model.enums.EstadoPrestamo.ANULADO, com.example.pagaopiu.model.enums.EstadoPrestamo.EN_ESPERA)
     """)
     long countTotalClientes();
 

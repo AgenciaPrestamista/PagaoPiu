@@ -3,6 +3,7 @@ package com.example.pagaopiu.controller.rest;
 import com.example.pagaopiu.dto.CuotaDetalle;
 import com.example.pagaopiu.dto.CuotaResponseDTO;
 import com.example.pagaopiu.dto.PrestamoResponseDTO;
+import com.example.pagaopiu.exception.NegocioException;
 import com.example.pagaopiu.model.entity.Cuota;
 import com.example.pagaopiu.model.entity.Prestamo;
 import com.example.pagaopiu.model.enums.EstadoPrestamo;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -36,6 +38,12 @@ public class PrestamoRestController {
     private final SemaforoCalculator semaforoCalculator = new SemaforoCalculator();
     private final DeudaService deudaService;
     private final CarteraService carteraService;
+
+    @Value("${app.prestamo.monto-minimo:1}")
+    private BigDecimal montoMinimo = new BigDecimal("1.00");
+
+    @Value("${app.prestamo.monto-maximo:10000}")
+    private BigDecimal montoMaximo = new BigDecimal("10000.00");
 
     public PrestamoRestController(PrestamoService prestamoService, Clock clock,
                                   DeudaService deudaService, CarteraService carteraService) {
@@ -105,6 +113,13 @@ public class PrestamoRestController {
             @RequestParam("plazoMeses") int plazoMeses,
             @RequestParam(value = "fechaPrestamo", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaPrestamo) {
+        // Mismas reglas que el registro: plazo 0 dividiría por cero y uno enorme consumiría CPU y memoria
+        if (plazoMeses < 1 || plazoMeses > 60) {
+            throw new NegocioException("El plazo debe estar entre 1 y 60 meses.");
+        }
+        if (capital == null || capital.compareTo(montoMinimo) < 0 || capital.compareTo(montoMaximo) > 0) {
+            throw new NegocioException(String.format("El monto debe estar entre S/ %.2f y S/ %.2f.", montoMinimo, montoMaximo));
+        }
         if (fechaPrestamo == null) {
             fechaPrestamo = LocalDate.now(clock);
         }

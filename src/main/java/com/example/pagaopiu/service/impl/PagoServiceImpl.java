@@ -1,6 +1,7 @@
 package com.example.pagaopiu.service.impl;
 
 import com.example.pagaopiu.exception.NegocioException;
+import com.example.pagaopiu.model.entity.CajaSucursal;
 import com.example.pagaopiu.model.entity.Cuota;
 import com.example.pagaopiu.model.entity.Pago;
 import com.example.pagaopiu.model.entity.PagoDetalle;
@@ -11,6 +12,7 @@ import com.example.pagaopiu.model.enums.EstadoCuota;
 import com.example.pagaopiu.model.enums.EstadoPrestamo;
 import com.example.pagaopiu.model.enums.MedioPago;
 import com.example.pagaopiu.model.enums.TipoPago;
+import com.example.pagaopiu.repository.CajaSucursalRepository;
 import com.example.pagaopiu.repository.CuotaRepository;
 import com.example.pagaopiu.repository.PagoDetalleRepository;
 import com.example.pagaopiu.repository.PagoRepository;
@@ -41,6 +43,7 @@ public class PagoServiceImpl implements PagoService {
     private final Clock clock;
     private final EstadoService estadoService;
     private final DeudaService deudaService;
+    private final CajaSucursalRepository cajaSucursalRepository;
 
     public PagoServiceImpl(
             PrestamoRepository prestamoRepository,
@@ -50,7 +53,9 @@ public class PagoServiceImpl implements PagoService {
             UsuarioRepository usuarioRepository,
             Clock clock,
             EstadoService estadoService,
-            DeudaService deudaService) {
+            DeudaService deudaService,
+            CajaSucursalRepository cajaSucursalRepository) {
+        this.cajaSucursalRepository = cajaSucursalRepository;
         this.prestamoRepository = prestamoRepository;
         this.cuotaRepository = cuotaRepository;
         this.pagoRepository = pagoRepository;
@@ -64,17 +69,20 @@ public class PagoServiceImpl implements PagoService {
     @Override
     @Transactional
     public Pago pagarSiguienteCuota(Long prestamoId, String usernameAsesor) {
-        return pagarSiguienteCuota(prestamoId, MedioPago.EFECTIVO, null, usernameAsesor);
+        return pagarSiguienteCuota(prestamoId, MedioPago.EFECTIVO, null, usernameAsesor, null);
     }
 
     @Override
     @Transactional
-    public Pago pagarSiguienteCuota(Long prestamoId, MedioPago medioPago, String numeroOperacion, String usernameAsesor) {
+    public Pago pagarSiguienteCuota(Long prestamoId, MedioPago medioPago, String numeroOperacion, String usernameAsesor,
+                                    BigDecimal deudaEsperada) {
         Prestamo prestamo = bloquearPrestamoCobrable(prestamoId);
         LocalDate hoy = LocalDate.now(clock);
         List<Cuota> pendientes = cuotasPendientes(prestamoId, "El préstamo no tiene cuotas pendientes de pago.");
+        DeudaService.ResumenDeuda resumen = deudaService.resumir(prestamo, pendientes, hoy);
+        validarDeudaEsperada(resumen, deudaEsperada);
         // R10: la mora pendiente se cobra primero; luego el saldo de la cuota más antigua
-        BigDecimal monto = deudaService.resumir(prestamo, pendientes, hoy).montoSiguienteCuota();
+        BigDecimal monto = resumen.montoSiguienteCuota();
         // Aunque cubra mora de otras cuotas vencidas, es el cobro de una cuota completa
         return aplicarPago(prestamo, pendientes, monto, medioPago, numeroOperacion, usernameAsesor, hoy, TipoPago.CUOTA);
     }
@@ -82,17 +90,20 @@ public class PagoServiceImpl implements PagoService {
     @Override
     @Transactional
     public Pago cancelarAnticipado(Long prestamoId, String usernameAsesor) {
-        return cancelarAnticipado(prestamoId, MedioPago.EFECTIVO, null, usernameAsesor);
+        return cancelarAnticipado(prestamoId, MedioPago.EFECTIVO, null, usernameAsesor, null);
     }
 
     @Override
     @Transactional
-    public Pago cancelarAnticipado(Long prestamoId, MedioPago medioPago, String numeroOperacion, String usernameAsesor) {
+    public Pago cancelarAnticipado(Long prestamoId, MedioPago medioPago, String numeroOperacion, String usernameAsesor,
+                                   BigDecimal deudaEsperada) {
         Prestamo prestamo = bloquearPrestamoCobrable(prestamoId);
         LocalDate hoy = LocalDate.now(clock);
         List<Cuota> pendientes = cuotasPendientes(prestamoId, "El préstamo no tiene cuotas pendientes para cancelar.");
+        DeudaService.ResumenDeuda resumen = deudaService.resumir(prestamo, pendientes, hoy);
+        validarDeudaEsperada(resumen, deudaEsperada);
         // R12: saldo de todas las cuotas pendientes más la mora
-        BigDecimal monto = deudaService.resumir(prestamo, pendientes, hoy).montoCancelacion();
+        BigDecimal monto = resumen.montoCancelacion();
         return aplicarPago(prestamo, pendientes, monto, medioPago, numeroOperacion, usernameAsesor, hoy,
                 TipoPago.CANCELACION_ANTICIPADA);
     }
@@ -101,6 +112,13 @@ public class PagoServiceImpl implements PagoService {
     @Transactional
     public Pago registrarPago(Long prestamoId, BigDecimal monto, MedioPago medioPago, String numeroOperacion,
                               String usernameAsesor) {
+        return registrarPago(prestamoId, monto, medioPago, numeroOperacion, usernameAsesor, null);
+    }
+
+    @Override
+    @Transactional
+    public Pago registrarPago(Long prestamoId, BigDecimal monto, MedioPago medioPago, String numeroOperacion,
+                              String usernameAsesor, BigDecimal deudaEsperada) {
         if (monto == null || monto.signum() <= 0) {
             throw new NegocioException("El monto a pagar debe ser mayor a cero.");
         }
@@ -110,6 +128,9 @@ public class PagoServiceImpl implements PagoService {
         Prestamo prestamo = bloquearPrestamoCobrable(prestamoId);
         LocalDate hoy = LocalDate.now(clock);
         List<Cuota> pendientes = cuotasPendientes(prestamoId, "El préstamo no tiene cuotas pendientes de pago.");
+        if (deudaEsperada != null) {
+            validarDeudaEsperada(deudaService.resumir(prestamo, pendientes, hoy), deudaEsperada);
+        }
         return aplicarPago(prestamo, pendientes, monto.setScale(2, RoundingMode.UNNECESSARY), medioPago,
                 numeroOperacion, usernameAsesor, hoy, null);
     }
@@ -136,6 +157,13 @@ public class PagoServiceImpl implements PagoService {
         Sucursal sucursalCobro = asesor.getSucursal();
         if (sucursalCobro == null) {
             throw new NegocioException("El asesor autenticado no tiene una sucursal asignada.");
+        }
+        // Tras el cierre, el total cobrado del día ya quedó congelado: un cobro posterior descuadraría el cierre
+        boolean cajaCerrada = cajaSucursalRepository.findBySucursalIdAndFecha(sucursalCobro.getId(), hoy)
+                .map(CajaSucursal::isCerrada)
+                .orElse(false);
+        if (cajaCerrada) {
+            throw new NegocioException("La caja de la sucursal ya fue cerrada hoy; no se pueden registrar más cobros.");
         }
 
         for (Cuota c : pendientes) {
@@ -285,6 +313,14 @@ public class PagoServiceImpl implements PagoService {
         return prestamo;
     }
 
+    private static void validarDeudaEsperada(DeudaService.ResumenDeuda resumen, BigDecimal deudaEsperada) {
+        if (deudaEsperada != null && resumen.montoCancelacion().compareTo(deudaEsperada) != 0) {
+            throw new NegocioException("La deuda del préstamo cambió desde que se cargó la pantalla (ahora S/ "
+                    + resumen.montoCancelacion().setScale(2, RoundingMode.HALF_UP)
+                    + "). Actualice los datos y confirme de nuevo el cobro.");
+        }
+    }
+
     private List<Cuota> cuotasPendientes(Long prestamoId, String mensajeSiVacio) {
         List<Cuota> pendientes = cuotaRepository.findByPrestamoIdAndEstadoOrderByNumeroAsc(prestamoId, EstadoCuota.PENDIENTE);
         if (pendientes.isEmpty()) {
@@ -322,17 +358,13 @@ public class PagoServiceImpl implements PagoService {
                 : "";
         boolean esEmpresa = dni.length() == 11;
         String tipo = esEmpresa ? "FACTURA" : "BOLETA";
-        String numeroComprobante;
-        try {
-            Long seq = esEmpresa ? pagoRepository.getNextFacturaSequence() : pagoRepository.getNextBoletaSequence();
-            if (seq != null) {
-                numeroComprobante = String.format(esEmpresa ? "F001-%06d" : "B001-%06d", seq);
-            } else {
-                numeroComprobante = String.format(esEmpresa ? "F001-%06d" : "B001-%06d", System.currentTimeMillis() % 1000000);
-            }
-        } catch (Exception ex) {
-            numeroComprobante = String.format(esEmpresa ? "F001-%06d" : "B001-%06d", System.currentTimeMillis() % 1000000);
+        // Sin respaldo con la hora: un número inventado puede repetirse, y tras un error SQL la transacción
+        // de PostgreSQL ya está abortada. Si la secuencia falla, el cobro debe fallar con ese error.
+        Long seq = esEmpresa ? pagoRepository.getNextFacturaSequence() : pagoRepository.getNextBoletaSequence();
+        if (seq == null) {
+            throw new IllegalStateException("La secuencia de comprobantes no devolvió un número.");
         }
+        String numeroComprobante = String.format(esEmpresa ? "F001-%06d" : "B001-%06d", seq);
         builder.tipoComprobante(tipo).numeroComprobante(numeroComprobante);
     }
 

@@ -64,6 +64,8 @@ class UsuarioAdminIntegrationTest {
         this.mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
                 .addFilters(springSecurityFilterChain)
+                // El frontend envía este header en toda petición; ApiCsrfHeaderFilter lo exige en POST/PUT/DELETE de /api
+                .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/").header("X-Requested-With", "XMLHttpRequest"))
                 .build();
     }
 

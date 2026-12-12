@@ -45,9 +45,9 @@
             <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Ingresar al Sistema</button>
         </form>
 
-        <hr class="my-4">
+        <hr class="my-4" th:if="${mostrarUsuariosDemo}">
 
-        <div class="small text-muted">
+        <div class="small text-muted" th:if="${mostrarUsuariosDemo}">
             <div class="fw-bold mb-1">Usuarios para evaluación (Contraseña: password123):</div>
             <ul class="mb-0 ps-3">
                 <li><code>gerente</code> (Panel General)</li>

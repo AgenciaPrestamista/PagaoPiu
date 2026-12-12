@@ -76,6 +76,8 @@ public class ContratoRestControllerIntegrationTest {
         this.mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
                 .addFilters(springSecurityFilterChain)
+                // El frontend envía este header en toda petición; ApiCsrfHeaderFilter lo exige en POST/PUT/DELETE de /api
+                .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/").header("X-Requested-With", "XMLHttpRequest"))
                 .build();
 
         // 1. Asesor Trujillo (sucursal 2)
@@ -101,7 +103,19 @@ public class ContratoRestControllerIntegrationTest {
         contextGerente.setAuthentication(authGerente);
         sessionGerente = new MockHttpSession();
         sessionGerente.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, contextGerente);
+
+        // Activar un contrato desembolsa el capital: exige la caja de la sucursal abierta con saldo
+        if (!cajaHermesService.obtenerEstadoCaja("asesor.trujillo").isAbierta()) {
+            cajaHermesService.registrarRecepcionHermes(com.example.pagaopiu.dto.caja.RecepcionHermesRequestDTO.builder()
+                    .codigoRemesa("HERMES-TEST-" + java.util.UUID.randomUUID())
+                    .montoApto(new BigDecimal("50000.00"))
+                    .montoObservado(BigDecimal.ZERO)
+                    .build(), "asesor.trujillo");
+        }
     }
+
+    @Autowired
+    private com.example.pagaopiu.service.CajaHermesService cajaHermesService;
 
     private String crearPrestamoJson(String dni, String nombre, BigDecimal monto, int plazo, LocalDate fecha) {
         return String.format(Locale.US,

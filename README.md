@@ -79,7 +79,7 @@ La aplicación web queda en `http://localhost:5173` y reenvía `/api` al backend
 | `DB_URL` | Sí | — | URL JDBC de PostgreSQL, p. ej. `jdbc:postgresql://localhost:5432/pagaopiudb` |
 | `DB_USERNAME` | Sí | — | Usuario de la base de datos |
 | `DB_PASSWORD` | Sí | — | Contraseña de la base de datos |
-| `FRONTEND_URL` | Sí | — | Origen(es) permitidos por CORS, separados por coma (p. ej. `http://localhost:5173`) |
+| `FRONTEND_URL` | Sí | — | Origen(es) permitidos por CORS, separados por coma (p. ej. `http://localhost:5173`). Vacío o `*` impide el arranque. Todo POST/PUT/DELETE a `/api` debe enviar el header `X-Requested-With` (protección CSRF) |
 | `PORT` | No | `8080` | Puerto del servidor |
 | `RENIEC_PROVIDER` | No | `api` | `api` usa api.json.pe; `simulado` usa el padrón local (`reniec_padron`) |
 | `RENIEC_API_URL` | No | `https://api.json.pe/api/dni` | Endpoint de consulta de DNI |
@@ -88,7 +88,9 @@ La aplicación web queda en `http://localhost:5173` y reenvía `/api` al backend
 | `STORAGE_DIR` | No | `./uploads/contratos` | Carpeta de contratos cuando el almacenamiento es local |
 | `FIRMA_GERENTE_PATH` | No | vacío | Ruta de la imagen de firma del gerente para el contrato |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | No | vacío | Credenciales de Cloudinary |
-| `APP_DEMO_SEED_ENABLED` | No | `true` | Siembra datos demo si la base no tiene préstamos |
+| `APP_DEMO_SEED_ENABLED` / `DEMO_SEED` | No | `true` | Siembra datos demo si la base no tiene préstamos |
+| `DEMO_USERS_ENABLED` | No | `true` | Con `false`, al arrancar se desactivan las cuentas que siguen con la contraseña demo y el login deja de mostrarla. Usar en un despliegue real |
+| `ADMIN_PASSWORD` | No | vacío | Si se define (mín. 10 caracteres), reemplaza la contraseña demo del usuario `gerente` al arrancar |
 | `APP_CRON_RECALCULO_ESTADOS` | No | `0 0 1 * * *` | Cron del recálculo de morosidad (zona America/Lima) |
 | `APP_CRON_VENCIMIENTO_CONTRATOS` | No | `0 5 0 * * *` | Cron del vencimiento de contratos en espera (zona America/Lima) |
 
