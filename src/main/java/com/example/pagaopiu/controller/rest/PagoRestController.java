@@ -40,7 +40,8 @@ public class PagoRestController {
             @PathVariable("prestamoId") Long prestamoId,
             @Valid @RequestBody(required = false) RegistrarPagoRequestDTO body,
             @AuthenticationPrincipal UsuarioPrincipal principal) {
-        Pago pago = pagoService.pagarSiguienteCuota(prestamoId, medio(body), operacion(body), principal.getUsername());
+        Pago pago = pagoService.pagarSiguienteCuota(prestamoId, medio(body), operacion(body), principal.getUsername(),
+                deudaEsperada(body));
         return ResponseEntity.ok(mapToDTO(pago));
     }
 
@@ -50,7 +51,8 @@ public class PagoRestController {
             @PathVariable("prestamoId") Long prestamoId,
             @Valid @RequestBody(required = false) RegistrarPagoRequestDTO body,
             @AuthenticationPrincipal UsuarioPrincipal principal) {
-        Pago pago = pagoService.cancelarAnticipado(prestamoId, medio(body), operacion(body), principal.getUsername());
+        Pago pago = pagoService.cancelarAnticipado(prestamoId, medio(body), operacion(body), principal.getUsername(),
+                deudaEsperada(body));
         return ResponseEntity.ok(mapToDTO(pago));
     }
 
@@ -64,7 +66,7 @@ public class PagoRestController {
             throw new NegocioException("Debe indicar el monto a pagar.");
         }
         Pago pago = pagoService.registrarPago(prestamoId, body.getMonto(), medio(body), operacion(body),
-                principal.getUsername());
+                principal.getUsername(), deudaEsperada(body));
         return ResponseEntity.ok(mapToDTO(pago));
     }
 
@@ -87,6 +89,10 @@ public class PagoRestController {
 
     private static String operacion(RegistrarPagoRequestDTO body) {
         return body != null ? body.getNumeroOperacion() : null;
+    }
+
+    private static BigDecimal deudaEsperada(RegistrarPagoRequestDTO body) {
+        return body != null ? body.getDeudaEsperada() : null;
     }
 
     private PagoResponseDTO mapToDTO(Pago pago) {

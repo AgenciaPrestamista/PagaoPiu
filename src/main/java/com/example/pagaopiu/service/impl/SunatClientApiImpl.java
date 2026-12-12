@@ -1,19 +1,25 @@
 package com.example.pagaopiu.service.impl;
 
 import com.example.pagaopiu.dto.sunat.SunatRucDTO;
+import com.example.pagaopiu.exception.NegocioException;
 import com.example.pagaopiu.service.SunatClient;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 @Service("sunatClientApi")
 @ConditionalOnProperty(name = "app.reniec.provider", havingValue = "api")
 public class SunatClientApiImpl implements SunatClient {
+
+    private static final Logger log = LoggerFactory.getLogger(SunatClientApiImpl.class);
 
     private final RestClient restClient;
     private final String apiToken;
@@ -41,8 +47,10 @@ public class SunatClientApiImpl implements SunatClient {
         }
         String rucLimpio = ruc.trim();
 
+        // En modo "api" nunca se inventan datos: una empresa simulada (ACTIVO/HABIDO, con representante ficticio)
+        // haría que un RUC inexistente o una caída de SUNAT terminen aprobando un contrato.
         if (this.apiToken.isEmpty()) {
-            return Optional.of(SunatSimuladoHelper.obtenerSimulado(rucLimpio));
+            throw new NegocioException("La consulta a SUNAT no está configurada (falta RENIEC_API_TOKEN).");
         }
 
         try {
@@ -54,7 +62,8 @@ public class SunatClientApiImpl implements SunatClient {
                     .body(Map.class);
 
             if (rucResp == null || !Boolean.TRUE.equals(rucResp.get("success")) || !(rucResp.get("data") instanceof Map)) {
-                return Optional.of(SunatSimuladoHelper.obtenerSimulado(rucLimpio));
+                // SUNAT respondió pero no tiene el RUC
+                return Optional.empty();
             }
 
             Map<String, Object> data = (Map<String, Object>) rucResp.get("data");
@@ -123,22 +132,18 @@ public class SunatClientApiImpl implements SunatClient {
                 // Fallback si la subconsulta de representantes falla
             }
 
-            SunatRucDTO simuladoFallback = SunatSimuladoHelper.obtenerSimulado(rucLimpio);
-            if (repNombre == null || repNombre.isEmpty()) {
-                repNombre = simuladoFallback.getRepresentanteNombre();
-                repDoc = simuladoFallback.getRepresentanteDocumento();
-                repCargo = simuladoFallback.getRepresentanteCargo();
-            }
+            // Sin representantes en SUNAT se deja vacío: PrestamoServiceImpl rechaza el contrato en ese caso,
+            // en lugar de aceptar un representante ficticio.
 
             boolean activo = !"BAJA DEFINITIVA".equalsIgnoreCase(estado) && !"BAJA DE OFICIO".equalsIgnoreCase(estado);
             boolean habido = "HABIDO".equalsIgnoreCase(condicion);
 
             return Optional.of(SunatRucDTO.builder()
                     .ruc(rucLimpio)
-                    .razonSocial(!razonSocial.isEmpty() ? razonSocial : simuladoFallback.getRazonSocial())
+                    .razonSocial(razonSocial)
                     .estado(estado)
                     .condicion(condicion)
-                    .direccion(!direccion.isEmpty() ? direccion : simuladoFallback.getDireccion())
+                    .direccion(direccion)
                     .representanteNombre(repNombre)
                     .representanteDocumento(repDoc)
                     .representanteCargo(repCargo)
@@ -147,8 +152,9 @@ public class SunatClientApiImpl implements SunatClient {
                     .habido(habido)
                     .build());
 
-        } catch (Exception ex) {
-            return Optional.of(SunatSimuladoHelper.obtenerSimulado(rucLimpio));
+        } catch (RestClientException ex) {
+            log.warn("Fallo al consultar SUNAT para el RUC {}: {}", rucLimpio, ex.getMessage());
+            throw new NegocioException("No se pudo consultar SUNAT en este momento. Intente nuevamente en unos minutos.");
         }
     }
 

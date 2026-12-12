@@ -28,4 +28,11 @@ public class RegistrarPagoRequestDTO {
 
     @Size(max = 50, message = "El número de operación no puede superar los 50 caracteres.")
     private String numeroOperacion;
+
+    /**
+     * Opcional: deuda total (montoCancelacion) que el cajero vio al confirmar. Si la deuda real ya no coincide
+     * (mora que creció, cobro duplicado por doble envío o reintento), el backend rechaza el cobro.
+     */
+    @Digits(integer = 10, fraction = 2, message = "La deuda esperada admite como máximo 2 decimales.")
+    private BigDecimal deudaEsperada;
 }

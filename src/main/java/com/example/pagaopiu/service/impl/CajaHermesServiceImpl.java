@@ -229,7 +229,8 @@ public class CajaHermesServiceImpl implements CajaHermesService {
     @Override
     @Transactional(readOnly = true)
     public CajaEstadoResponseDTO obtenerEstadoCaja(Long sucursalId, String username) {
-        if (sucursalId == null) {
+        // Un asesor solo ve la caja de su sucursal, aunque pida otra
+        if (sucursalId == null || esAsesor(username)) {
             return obtenerEstadoCaja(username);
         }
         LocalDate hoy = LocalDate.now(clock);
@@ -255,9 +256,24 @@ public class CajaHermesServiceImpl implements CajaHermesService {
     @Override
     @Transactional(readOnly = true)
     public List<IncidenciaHermesDTO> listarIncidencias(EstadoIncidenciaHermes estado, Long sucursalId, String username) {
-        return incidenciaHermesRepository.filtrarIncidencias(estado, sucursalId).stream()
+        Long filtroSucursal = sucursalId;
+        Usuario usuario = usuarioRepository.findByUsername(username).orElse(null);
+        if (usuario == null || usuario.getRol() != Rol.GERENTE) {
+            // Un asesor solo ve las incidencias de su propia sucursal
+            if (usuario == null || usuario.getSucursal() == null) {
+                return List.of();
+            }
+            filtroSucursal = usuario.getSucursal().getId();
+        }
+        return incidenciaHermesRepository.filtrarIncidencias(estado, filtroSucursal).stream()
                 .map(this::mapIncidenciaToDTO)
                 .toList();
+    }
+
+    private boolean esAsesor(String username) {
+        return usuarioRepository.findByUsername(username)
+                .map(u -> u.getRol() != Rol.GERENTE)
+                .orElse(true);
     }
 
     @Override
@@ -296,22 +312,24 @@ public class CajaHermesServiceImpl implements CajaHermesService {
             return;
         }
         LocalDate hoy = LocalDate.now(clock);
-        Optional<CajaSucursal> cajaOpt = cajaSucursalRepository.findBySucursalIdAndFechaWithLock(sucursalId, hoy);
-        if (cajaOpt.isPresent()) {
-            CajaSucursal caja = cajaOpt.get();
-            if (caja.isCerrada()) {
-                throw new NegocioException("La caja de la sucursal ya fue cerrada hoy; no se pueden realizar desembolsos.");
-            }
-            if (caja.isAbierta()) {
-                if (caja.getSaldoDisponible().compareTo(monto) < 0) {
-                    throw new NegocioException(String.format(
-                            "Saldo insuficiente en la caja de la sucursal para realizar el desembolso (Disponible: S/ %.2f, Requerido: S/ %.2f).",
-                            caja.getSaldoDisponible(), monto));
-                }
-                caja.setSaldoDisponible(caja.getSaldoDisponible().subtract(monto));
-                cajaSucursalRepository.save(caja);
-            }
+        // Sin caja abierta no hay saldo que respalde el desembolso: antes se activaba el préstamo sin control
+        CajaSucursal caja = cajaSucursalRepository.findBySucursalIdAndFechaWithLock(sucursalId, hoy)
+                .orElseThrow(() -> new NegocioException(
+                        "La caja de la sucursal no está abierta hoy: registre la remesa Hermes antes de desembolsar."));
+        if (caja.isCerrada()) {
+            throw new NegocioException("La caja de la sucursal ya fue cerrada hoy; no se pueden realizar desembolsos.");
         }
+        if (!caja.isAbierta()) {
+            throw new NegocioException(
+                    "La caja de la sucursal no está abierta hoy: registre la remesa Hermes antes de desembolsar.");
+        }
+        if (caja.getSaldoDisponible().compareTo(monto) < 0) {
+            throw new NegocioException(String.format(
+                    "Saldo insuficiente en la caja de la sucursal para realizar el desembolso (Disponible: S/ %.2f, Requerido: S/ %.2f).",
+                    caja.getSaldoDisponible(), monto));
+        }
+        caja.setSaldoDisponible(caja.getSaldoDisponible().subtract(monto));
+        cajaSucursalRepository.save(caja);
     }
 
     @Override

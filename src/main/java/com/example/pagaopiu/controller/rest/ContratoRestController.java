@@ -127,7 +127,8 @@ public class ContratoRestController {
         String contentType = contratoDocumentoService.obtenerContentTypeFirma();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CACHE_CONTROL, "public, max-age=3600")
+                // Recurso autenticado: solo el navegador puede cachearlo, nunca un proxy compartido
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
                 .body(recurso);
     }
 

@@ -68,6 +68,21 @@ class ContratoServiceIntegrationTest {
     @Autowired
     private Clock clock;
 
+    @Autowired
+    private CajaHermesService cajaHermesService;
+
+    /** Activar un contrato desembolsa el capital: exige la caja de la sucursal abierta con saldo. */
+    @org.junit.jupiter.api.BeforeEach
+    void abrirCajaTrujillo() {
+        if (!cajaHermesService.obtenerEstadoCaja("asesor.trujillo").isAbierta()) {
+            cajaHermesService.registrarRecepcionHermes(com.example.pagaopiu.dto.caja.RecepcionHermesRequestDTO.builder()
+                    .codigoRemesa("HERMES-TEST-" + java.util.UUID.randomUUID())
+                    .montoApto(new BigDecimal("50000.00"))
+                    .montoObservado(BigDecimal.ZERO)
+                    .build(), "asesor.trujillo");
+        }
+    }
+
     private static final byte[] PDF_VALIDO = "%PDF-1.4\n%Contenido simulado para firma de contrato\n%%EOF".getBytes(StandardCharsets.UTF_8);
 
     @Test

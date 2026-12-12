@@ -70,7 +70,9 @@ class MoraCarteraIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).addFilters(springSecurityFilterChain).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).addFilters(springSecurityFilterChain)
+                // El frontend envía este header en toda petición; ApiCsrfHeaderFilter lo exige en POST/PUT/DELETE de /api
+                .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/").header("X-Requested-With", "XMLHttpRequest")).build();
         databaseCleaner.clean();
     }
 
@@ -215,9 +217,9 @@ class MoraCarteraIntegrationTest {
         Prestamo p = crearPrestamo("10000005", "Víctor Raúl Haya De La Torre", "asesor.trujillo");
 
         assertThrows(NegocioException.class,
-                () -> pagoService.pagarSiguienteCuota(p.getId(), MedioPago.YAPE, " ", "asesor.trujillo"));
+                () -> pagoService.pagarSiguienteCuota(p.getId(), MedioPago.YAPE, " ", "asesor.trujillo", null));
 
-        Pago pago = pagoService.pagarSiguienteCuota(p.getId(), MedioPago.YAPE, "YP-998877", "asesor.trujillo");
+        Pago pago = pagoService.pagarSiguienteCuota(p.getId(), MedioPago.YAPE, "YP-998877", "asesor.trujillo", null);
         assertThat(pago.getMedioPago()).isEqualTo(MedioPago.YAPE);
         assertThat(pago.getNumeroOperacion()).isEqualTo("YP-998877");
         assertThat(pago.getMonto()).isEqualByComparingTo(CUOTA);
@@ -245,7 +247,7 @@ class MoraCarteraIntegrationTest {
         Prestamo p = vencerPrimeraCuota(crearPrestamo("10000007", "Lucía Fernanda Sánchez Chávez", "asesor.trujillo"), 10);
         BigDecimal esperado = deuda(p.getId()).montoCancelacion();
 
-        Pago pago = pagoService.cancelarAnticipado(p.getId(), MedioPago.TRANSFERENCIA, "OP-55", "asesor.trujillo");
+        Pago pago = pagoService.cancelarAnticipado(p.getId(), MedioPago.TRANSFERENCIA, "OP-55", "asesor.trujillo", esperado);
 
         assertThat(pago.getMonto()).isEqualByComparingTo(esperado);
         assertThat(pago.getMontoMora()).isEqualByComparingTo("9.58");

@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -54,6 +55,10 @@ public class AuthRestController {
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
 
+            // Evita fijación de sesión: si ya había una sesión, se le asigna un id nuevo al autenticarse
+            if (request.getSession(false) != null) {
+                request.changeSessionId();
+            }
             HttpSession session = request.getSession(true);
             session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
 
@@ -69,7 +74,8 @@ public class AuthRestController {
                     .build();
 
             return ResponseEntity.ok(info);
-        } catch (Exception e) {
+        } catch (AuthenticationException e) {
+            // Solo los fallos de autenticación son "credenciales incorrectas"; un error interno (BD caída) debe verse como 500
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Credenciales incorrectas: usuario o contraseña no válidos."));
         }
@@ -132,8 +138,11 @@ public class AuthRestController {
             return ResponseEntity.badRequest().body(Map.of("error", "La contraseña actual es incorrecta."));
         }
 
-        usuario.setPasswordHash(passwordEncoder.encode(requestDTO.getPasswordNuevo()));
+        String nuevoHash = passwordEncoder.encode(requestDTO.getPasswordNuevo());
+        usuario.setPasswordHash(nuevoHash);
         usuarioRepository.save(usuario);
+        // La sesión actual sigue válida: UsuarioVigenteFilter compara este hash con el de la BD
+        principal.getUsuario().setPasswordHash(nuevoHash);
 
         return ResponseEntity.ok(Map.of("mensaje", "Contraseña actualizada exitosamente."));
     }
